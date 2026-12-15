@@ -217,13 +217,15 @@ class Packed:
     def __init__(self, data: dict, ids: dict, mode_indices: dict):
         self.data, self.ids, self.mode_indices = data, ids, mode_indices
         self.rope = {m: rope_cos_sin(ids[m]) for m in MODES if ids[m].shape[0] > 0}
-        order = []
+        # The single stream is sample-major. Reuse the mode-major tables in the same order as the tokens.
+        cos, sin = [], []
         for s in range(self.num_samples):
             for m in MODES:
                 a, b = mode_indices[m][s]
                 if b > a:
-                    order.append(ids[m][a:b])
-        self.single_rope = rope_cos_sin(np.concatenate(order))
+                    cos.append(self.rope[m][0][a:b])
+                    sin.append(self.rope[m][1][a:b])
+        self.single_rope = mx.concatenate(cos), mx.concatenate(sin)
 
     @property
     def num_samples(self) -> int:
